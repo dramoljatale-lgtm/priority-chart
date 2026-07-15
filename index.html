@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Priority Chart">
+<link id="appleIcon" rel="apple-touch-icon" href="">
+<link id="faviconIcon" rel="icon" href="">
+<title>Priority Chart · Eisenhower Matrix</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#eeece4;
+    --surface:#ffffff;
+    --ink:#14213d;
+    --ink-soft:#5b6472;
+    --hair:#d8d4c8;
+    --gold:#b7912d;
+
+    --q1:#9b2c2c;
+    --q2:#1d4e89;
+    --q3:#a9781f;
+    --q4:#5c636e;
+    --q1-tint:rgba(155,44,44,0.12);
+    --q2-tint:rgba(29,78,137,0.12);
+    --q3-tint:rgba(169,120,31,0.14);
+    --q4-tint:rgba(92,99,110,0.14);
+
+    --danger:#9b2c2c;
+    --radius:14px;
+    font-size:16px;
+  }
+  [data-theme="dark"]{
+    --bg:#14171c;
+    --surface:#1d2129;
+    --ink:#eef1f5;
+    --ink-soft:#93a0af;
+    --hair:#2c313b;
+    --gold:#d3ac4a;
+  }
+
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:'Inter',system-ui,sans-serif;
+    overscroll-behavior:none;
+    padding-top:env(safe-area-inset-top);
+    padding-bottom:env(safe-area-inset-bottom);
+    -webkit-user-select:none;
+    user-select:none;
+    transition:background 0.2s ease, color 0.2s ease;
+  }
+
+  header{
+    padding:16px 16px 8px;
+    display:flex;
+    align-items:flex-start;
+    justify-content:space-between;
+    border-bottom:1px solid var(--hair);
+    background:var(--bg);
+    position:sticky;
+    top:0;
+    z-index:20;
+  }
+  header .brand{ display:flex; flex-direction:column; gap:2px; }
+  header h1{
+    font-family:'Fraunces',serif;
+    font-weight:600;
+    font-size:1.3rem;
+    margin:0;
+    letter-spacing:-0.01em;
+  }
+  header .sub{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.66rem;
+    color:var(--ink-soft);
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+  }
+  header .right{ display:flex; align-items:center; gap:8px; }
+  header .count{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.68rem;
+    color:var(--gold);
+    border:1px solid var(--gold);
+    border-radius:20px;
+    padding:4px 9px;
+    white-space:nowrap;
+  }
+  .iconbtn{
+    width:34px; height:34px;
+    border-radius:50%;
+    border:1px solid var(--hair);
+    background:var(--surface);
+    color:var(--ink);
+    font-size:1rem;
+    display:flex; align-items:center; justify-content:center;
+  }
+
+  /* ---------- Tag filter row ---------- */
+  .tagrow{
+    display:flex;
+    gap:6px;
+    padding:10px 14px;
+    overflow-x:auto;
+    background:var(--bg);
+    border-bottom:1px solid var(--hair);
+    position:sticky;
+    top:64px;
+    z-index:19;
+  }
+  .tagrow::-webkit-scrollbar{ display:none; }
+  .tag-chip{
+    flex:none;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.68rem;
+    padding:6px 12px;
+    border-radius:20px;
+    border:1px solid var(--hair);
+    background:var(--surface);
+    color:var(--ink-soft);
+    white-space:nowrap;
+  }
+  .tag-chip.active{ background:var(--ink); color:var(--bg); border-color:var(--ink); }
+
+  /* ---------- Matrix frame ---------- */
+  .frame{ padding:14px 10px 100px; }
+  .axis-top{
+    display:grid;
+    grid-template-columns:34px 1fr 1fr;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.62rem;
+    letter-spacing:0.08em;
+    color:var(--ink-soft);
+    text-transform:uppercase;
+    margin-bottom:6px;
+  }
+  .axis-top span{ text-align:center; padding-bottom:2px; }
+  .axis-top span:first-child{ visibility:hidden; }
+
+  .matrix-row{ display:grid; grid-template-columns:34px 1fr 1fr; gap:8px; }
+  .matrix-row + .matrix-row{ margin-top:8px; }
+  .axis-side{ display:flex; align-items:center; justify-content:center; }
+  .axis-side span{
+    writing-mode:vertical-rl;
+    transform:rotate(180deg);
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.62rem;
+    letter-spacing:0.08em;
+    color:var(--ink-soft);
+    text-transform:uppercase;
+  }
+
+  .quad{
+    background:var(--surface);
+    border-radius:var(--radius);
+    border:1px solid var(--hair);
+    min-height:180px;
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+    position:relative;
+  }
+  .quad-tab{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:9px 12px 8px;
+    border-bottom:1px solid var(--hair);
+  }
+  .quad-tab .code{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.64rem;
+    font-weight:500;
+    letter-spacing:0.04em;
+    padding:2px 7px;
+    border-radius:5px;
+    color:#fff;
+  }
+  .quad-tab .label{ font-family:'Fraunces',serif; font-weight:600; font-size:0.84rem; }
+  .quad-tab .n{ font-family:'IBM Plex Mono',monospace; font-size:0.66rem; color:var(--ink-soft); }
+  .quad[data-q="1"] .quad-tab .code{ background:var(--q1); }
+  .quad[data-q="2"] .quad-tab .code{ background:var(--q2); }
+  .quad[data-q="3"] .quad-tab .code{ background:var(--q3); }
+  .quad[data-q="4"] .quad-tab .code{ background:var(--q4); }
+
+  .quad-body{ flex:1; padding:8px; display:flex; flex-direction:column; gap:6px; overflow-y:auto; }
+  .quad-empty{ margin:auto; text-align:center; font-size:0.72rem; color:var(--ink-soft); font-style:italic; padding:10px; }
+
+  .task{
+    background:var(--bg);
+    border-radius:9px;
+    padding:9px 10px;
+    display:flex;
+    align-items:flex-start;
+    gap:8px;
+    border-left:3px solid transparent;
+  }
+  .quad[data-q="1"] .task{ border-left-color:var(--q1); }
+  .quad[data-q="2"] .task{ border-left-color:var(--q2); }
+  .quad[data-q="3"] .task{ border-left-color:var(--q3); }
+  .quad[data-q="4"] .task{ border-left-color:var(--q4); }
+  .task.done{ opacity:0.5; }
+  .task.done .title{ text-decoration:line-through; }
+
+  .task .tick{
+    width:18px; height:18px; border-radius:50%;
+    border:1.5px solid var(--ink-soft);
+    flex:none; margin-top:1px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .task.done .tick{ background:var(--ink); border-color:var(--ink); }
+  .task.done .tick::after{ content:'✓'; color:var(--bg); font-size:0.6rem; }
+  .task .body{ flex:1; min-width:0; }
+  .task .title{ font-size:0.84rem; line-height:1.3; word-break:break-word; }
+  .task .note{ font-size:0.71rem; color:var(--ink-soft); margin-top:2px; word-break:break-word; }
+  .task .meta{ display:flex; gap:6px; margin-top:5px; flex-wrap:wrap; }
+  .meta .pill{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.6rem;
+    padding:2px 7px;
+    border-radius:10px;
+    border:1px solid var(--hair);
+    color:var(--ink-soft);
+  }
+  .meta .pill.due-today{ color:var(--gold); border-color:var(--gold); }
+  .meta .pill.due-over{ color:var(--danger); border-color:var(--danger); }
+
+  .fab{
+    position:fixed;
+    right:20px;
+    bottom:calc(24px + env(safe-area-inset-bottom));
+    width:58px; height:58px;
+    border-radius:50%;
+    background:var(--ink);
+    color:var(--bg);
+    border:none;
+    font-size:1.7rem;
+    display:flex; align-items:center; justify-content:center;
+    box-shadow:0 6px 18px rgba(20,33,61,0.35);
+    z-index:30;
+  }
+  .fab:active{ transform:scale(0.94); }
+
+  .scrim{
+    position:fixed; inset:0;
+    background:rgba(20,33,61,0.4);
+    opacity:0; pointer-events:none;
+    transition:opacity 0.2s ease;
+    z-index:40;
+  }
+  .scrim.open{ opacity:1; pointer-events:auto; }
+
+  .sheet{
+    position:fixed; left:0; right:0; bottom:0;
+    background:var(--surface);
+    border-radius:20px 20px 0 0;
+    padding:16px 18px calc(20px + env(safe-area-inset-bottom));
+    transform:translateY(100%);
+    transition:transform 0.25s cubic-bezier(.32,.72,0,1);
+    z-index:41;
+    max-height:85vh;
+    overflow-y:auto;
+  }
+  .sheet.open{ transform:translateY(0); }
+  .sheet-handle{ width:36px; height:4px; border-radius:2px; background:var(--hair); margin:0 auto 14px; }
+  .sheet h2{ font-family:'Fraunces',serif; font-size:1.02rem; margin:0 0 14px; }
+  .field label{
+    display:block;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.6rem;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    margin-bottom:6px;
+  }
+  .field input, .field textarea{
+    width:100%;
+    font-family:'Inter',sans-serif;
+    font-size:0.95rem;
+    padding:11px 12px;
+    border-radius:10px;
+    border:1px solid var(--hair);
+    background:var(--bg);
+    color:var(--ink);
+    -webkit-user-select:text; user-select:text;
+  }
+  .field textarea{ resize:none; min-height:52px; font-family:'Inter',sans-serif; }
+  .field{ margin-bottom:13px; }
+  .row2{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+
+  .quad-picker{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .qpick{ border:1.5px solid var(--hair); border-radius:10px; padding:10px 8px; text-align:left; background:var(--surface); font-family:'Inter',sans-serif; }
+  .qpick .code{ font-family:'IBM Plex Mono',monospace; font-size:0.6rem; font-weight:600; letter-spacing:0.04em; }
+  .qpick .name{ font-size:0.79rem; font-weight:600; margin-top:2px; }
+  .qpick[data-q="1"] .code{ color:var(--q1); }
+  .qpick[data-q="2"] .code{ color:var(--q2); }
+  .qpick[data-q="3"] .code{ color:var(--q3); }
+  .qpick[data-q="4"] .code{ color:var(--q4); }
+  .qpick.active[data-q="1"]{ border-color:var(--q1); background:var(--q1-tint); }
+  .qpick.active[data-q="2"]{ border-color:var(--q2); background:var(--q2-tint); }
+  .qpick.active[data-q="3"]{ border-color:var(--q3); background:var(--q3-tint); }
+  .qpick.active[data-q="4"]{ border-color:var(--q4); background:var(--q4-tint); }
+
+  .chiprow{ display:flex; gap:7px; flex-wrap:wrap; }
+  .chip{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:0.68rem;
+    padding:7px 12px;
+    border-radius:20px;
+    border:1px solid var(--hair);
+    background:var(--bg);
+    color:var(--ink-soft);
+  }
+  .chip.active{ background:var(--ink); color:var(--bg); border-color:var(--ink); }
+
+  .sheet-actions{ display:flex; gap:10px; margin-top:16px; }
+  .btn{ flex:1; padding:13px; border-radius:10px; border:none; font-family:'Inter',sans-serif; font-weight:600; font-size:0.9rem; }
+  .btn-primary{ background:var(--ink); color:var(--bg); }
+  .btn-ghost{ background:var(--bg); color:var(--ink-soft); border:1px solid var(--hair); }
+  .btn-danger{ background:var(--q1-tint); color:var(--danger); border:1px solid var(--danger); }
+
+  .action-list button{
+    width:100%; text-align:left; padding:13px 4px;
+    background:none; border:none; border-bottom:1px solid var(--hair);
+    font-family:'Inter',sans-serif; font-size:0.9rem; color:var(--ink);
+    display:flex; justify-content:space-between; align-items:center;
+  }
+  .action-list button:last-child{ border-bottom:none; }
+  .move-row{ display:flex; gap:6px; padding:10px 0 4px; flex-wrap:wrap; }
+  .move-chip{ font-family:'IBM Plex Mono',monospace; font-size:0.66rem; padding:6px 10px; border-radius:8px; border:1px solid var(--hair); background:var(--bg); }
+  .move-chip[data-q="1"]{ color:var(--q1); }
+  .move-chip[data-q="2"]{ color:var(--q2); }
+  .move-chip[data-q="3"]{ color:var(--q3); }
+  .move-chip[data-q="4"]{ color:var(--q4); }
+  .label-mini{ font-family:'IBM Plex Mono',monospace; font-size:0.6rem; letter-spacing:.06em; color:var(--ink-soft); text-transform:uppercase; }
+
+  .settings-row{ display:flex; align-items:center; justify-content:space-between; padding:12px 2px; border-bottom:1px solid var(--hair); }
+  .settings-row:last-of-type{ border-bottom:none; }
+  .switch{ width:44px; height:26px; border-radius:14px; background:var(--hair); position:relative; border:none; }
+  .switch.on{ background:var(--ink); }
+  .switch::after{ content:''; position:absolute; width:20px; height:20px; border-radius:50%; background:var(--surface); top:3px; left:3px; transition:left 0.15s ease; }
+  .switch.on::after{ left:21px; }
+  #importFile{ display:none; }
+  .hint{ font-size:0.72rem; color:var(--ink-soft); line-height:1.4; margin-top:2px; }
+
+  ::-webkit-scrollbar{ display:none; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>Priority Chart</h1>
+    <span class="sub">Eisenhower Matrix</span>
+  </div>
+  <div class="right">
+    <span class="count" id="countBadge">0 open</span>
+    <button class="iconbtn" id="settingsBtn" aria-label="Settings">⚙</button>
+  </div>
+</header>
+
+<div class="tagrow" id="tagRow"></div>
+
+<div class="frame">
+  <div class="axis-top">
+    <span></span><span>Urgent</span><span>Not Urgent</span>
+  </div>
+
+  <div class="matrix-row">
+    <div class="axis-side"><span>Important</span></div>
+    <div class="quad" data-q="1">
+      <div class="quad-tab"><span class="code">Q1 · DO</span><span class="label">Do Now</span><span class="n" data-count="1">0</span></div>
+      <div class="quad-body" data-list="1"></div>
+    </div>
+    <div class="quad" data-q="2">
+      <div class="quad-tab"><span class="code">Q2 · PLAN</span><span class="label">Schedule</span><span class="n" data-count="2">0</span></div>
+      <div class="quad-body" data-list="2"></div>
+    </div>
+  </div>
+
+  <div class="matrix-row">
+    <div class="axis-side"><span>Not Important</span></div>
+    <div class="quad" data-q="3">
+      <div class="quad-tab"><span class="code">Q3 · ASK</span><span class="label">Delegate</span><span class="n" data-count="3">0</span></div>
+      <div class="quad-body" data-list="3"></div>
+    </div>
+    <div class="quad" data-q="4">
+      <div class="quad-tab"><span class="code">Q4 · DROP</span><span class="label">Eliminate</span><span class="n" data-count="4">0</span></div>
+      <div class="quad-body" data-list="4"></div>
+    </div>
+  </div>
+</div>
+
+<button class="fab" id="fabAdd" aria-label="Add task">+</button>
+<div class="scrim" id="scrim"></div>
+
+<!-- Add / Edit sheet -->
+<div class="sheet" id="addSheet">
+  <div class="sheet-handle"></div>
+  <h2 id="addSheetTitle">New item</h2>
+  <div class="field">
+    <label for="taskTitle">Task</label>
+    <input id="taskTitle" type="text" placeholder="e.g. Finalise viva question bank" maxlength="120">
+  </div>
+  <div class="field">
+    <label for="taskNote">Note (optional)</label>
+    <textarea id="taskNote" placeholder="Any detail worth remembering" maxlength="200"></textarea>
+  </div>
+  <div class="row2">
+    <div class="field">
+      <label for="taskDue">Due date (optional)</label>
+      <input id="taskDue" type="date">
+    </div>
+    <div class="field">
+      <label>Tag</label>
+      <div class="chiprow" id="tagPicker">
+        <button class="chip" data-tag="ISA">ISA</button>
+        <button class="chip" data-tag="Viva">Viva</button>
+        <button class="chip" data-tag="CBG">CBG</button>
+        <button class="chip" data-tag="Career">Career</button>
+        <button class="chip" data-tag="Clinic">Clinic</button>
+        <button class="chip" data-tag="General">General</button>
+      </div>
+    </div>
+  </div>
+  <div class="field">
+    <label>Quadrant</label>
+    <div class="quad-picker" id="quadPicker">
+      <button class="qpick" data-q="1"><div class="code">Q1</div><div class="name">Do Now</div></button>
+      <button class="qpick" data-q="2"><div class="code">Q2</div><div class="name">Schedule</div></button>
+      <button class="qpick" data-q="3"><div class="code">Q3</div><div class="name">Delegate</div></button>
+      <button class="qpick" data-q="4"><div class="code">Q4</div><div class="name">Eliminate</div></button>
+    </div>
+  </div>
+  <div class="sheet-actions">
+    <button class="btn btn-ghost" id="cancelAdd">Cancel</button>
+    <button class="btn btn-primary" id="saveAdd">Add to chart</button>
+  </div>
+</div>
+
+<!-- Task action sheet -->
+<div class="sheet" id="actionSheet">
+  <div class="sheet-handle"></div>
+  <h2 id="actionTitle">Item</h2>
+  <div class="action-list">
+    <button id="editTask"><span>Edit item</span><span>✎</span></button>
+    <button id="toggleDone"><span>Mark complete</span><span>✓</span></button>
+    <div style="padding:10px 4px 2px;">
+      <span class="label-mini">Move to</span>
+      <div class="move-row" id="moveRow">
+        <button class="move-chip" data-q="1">Q1 Do</button>
+        <button class="move-chip" data-q="2">Q2 Plan</button>
+        <button class="move-chip" data-q="3">Q3 Ask</button>
+        <button class="move-chip" data-q="4">Q4 Drop</button>
+      </div>
+    </div>
+    <button id="deleteTask" style="color:var(--danger);">Delete item</button>
+  </div>
+  <div class="sheet-actions">
+    <button class="btn btn-ghost" id="closeAction">Close</button>
+  </div>
+</div>
+
+<!-- Settings sheet -->
+<div class="sheet" id="settingsSheet">
+  <div class="sheet-handle"></div>
+  <h2>Settings</h2>
+  <div class="settings-row">
+    <span>Dark mode</span>
+    <button class="switch" id="darkToggle"></button>
+  </div>
+  <div class="settings-row" style="flex-direction:column; align-items:flex-start; gap:6px;">
+    <span>Backup your tasks</span>
+    <span class="hint">Saves everything to a JSON file you can keep in Drive, email, or re-import later — useful if you ever move this app to a new link.</span>
+    <div class="sheet-actions" style="width:100%; margin-top:6px;">
+      <button class="btn btn-ghost" id="exportBtn">Export</button>
+      <button class="btn btn-ghost" id="importBtn">Import</button>
+    </div>
+    <input type="file" id="importFile" accept="application/json">
+  </div>
+  <div class="sheet-actions">
+    <button class="btn btn-primary" id="closeSettings">Done</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var STORAGE_KEY = "priority_chart_tasks_v2";
+  var THEME_KEY = "priority_chart_theme";
+  var memoryStore = null;
+  var memoryTheme = null;
+
+  function loadTasks(){
+    try{
+      var raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : seedTasks();
+    }catch(e){
+      if(memoryStore === null){ memoryStore = seedTasks(); }
+      return memoryStore;
+    }
+  }
+  function saveTasks(t){
+    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(t)); }
+    catch(e){ memoryStore = t; }
+  }
+  function loadTheme(){
+    try{ return localStorage.getItem(THEME_KEY) || "light"; }
+    catch(e){ return memoryTheme || "light"; }
+  }
+  function saveTheme(v){
+    try{ localStorage.setItem(THEME_KEY, v); }
+    catch(e){ memoryTheme = v; }
+  }
+  function seedTasks(){
+    return [
+      {id:uid(), title:"Confirm ISA fee circular signatures", note:"", tag:"ISA", due:"", q:1, done:false},
+      {id:uid(), title:"Review mitral stenosis viva answers", note:"", tag:"Viva", due:"", q:2, done:false},
+      {id:uid(), title:"Send CBG feedstock costing to team", note:"", tag:"CBG", due:"", q:3, done:false}
+    ];
+  }
+  function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+  function todayStr(){ var d=new Date(); return d.toISOString().slice(0,10); }
+
+  var tasks = loadTasks();
+  var pendingQ = 1;
+  var pendingTag = "General";
+  var activeTaskId = null;
+  var editingId = null;
+  var activeFilter = "All";
+  var TAGS = ["ISA","Viva","CBG","Career","Clinic","General"];
+
+  /* ---------- Theme ---------- */
+  function applyTheme(t){
+    document.documentElement.setAttribute("data-theme", t === "dark" ? "dark" : "light");
+    document.getElementById("darkToggle").classList.toggle("on", t === "dark");
+    buildIcon(t === "dark");
+  }
+  applyTheme(loadTheme());
+  document.getElementById("darkToggle").addEventListener("click", function(){
+    var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    saveTheme(next);
+    applyTheme(next);
+  });
+
+  /* ---------- Generated home-screen icon ---------- */
+  function buildIcon(dark){
+    var c = document.createElement("canvas");
+    c.width = 180; c.height = 180;
+    var ctx = c.getContext("2d");
+    ctx.fillStyle = dark ? "#14171c" : "#14213d";
+    roundRect(ctx,0,0,180,180,36); ctx.fill();
+    var colors = ["#9b2c2c","#1d4e89","#a9781f","#5c636e"];
+    var pad=20, gap=8, s=(180-pad*2-gap)/2;
+    var pos=[[pad,pad],[pad+s+gap,pad],[pad,pad+s+gap],[pad+s+gap,pad+s+gap]];
+    pos.forEach(function(p,i){
+      ctx.fillStyle = colors[i];
+      roundRect(ctx,p[0],p[1],s,s,10); ctx.fill();
+    });
+    var url = c.toDataURL("image/png");
+    document.getElementById("appleIcon").setAttribute("href", url);
+    document.getElementById("faviconIcon").setAttribute("href", url);
+  }
+  function roundRect(ctx,x,y,w,h,r){
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);
+    ctx.arcTo(x,y,x+w,y,r);
+    ctx.closePath();
+  }
+
+  /* ---------- Tag filter row ---------- */
+  var tagRow = document.getElementById("tagRow");
+  function renderTagRow(){
+    tagRow.innerHTML = "";
+    ["All"].concat(TAGS).forEach(function(tag){
+      var b = document.createElement("button");
+      b.className = "tag-chip" + (activeFilter === tag ? " active" : "");
+      b.textContent = tag;
+      b.addEventListener("click", function(){ activeFilter = tag; render(); });
+      tagRow.appendChild(b);
+    });
+  }
+
+  /* ---------- Main render ---------- */
+  var lists = {1:document.querySelector('[data-list="1"]'),2:document.querySelector('[data-list="2"]'),3:document.querySelector('[data-list="3"]'),4:document.querySelector('[data-list="4"]')};
+  var counts = {1:document.querySelector('[data-count="1"]'),2:document.querySelector('[data-count="2"]'),3:document.querySelector('[data-count="3"]'),4:document.querySelector('[data-count="4"]')};
+
+  function render(){
+    renderTagRow();
+    [1,2,3,4].forEach(function(q){
+      var list = lists[q];
+      list.innerHTML = "";
+      var items = tasks.filter(function(t){
+        return t.q === q && (activeFilter === "All" || t.tag === activeFilter);
+      });
+      counts[q].textContent = items.filter(function(t){return !t.done;}).length;
+      if(items.length === 0){
+        var empty = document.createElement("div");
+        empty.className = "quad-empty";
+        empty.textContent = "Nothing here";
+        list.appendChild(empty);
+        return;
+      }
+      items.sort(function(a,b){ return (a.done === b.done) ? 0 : (a.done ? 1 : -1); });
+      items.forEach(function(t){ list.appendChild(renderTask(t)); });
+    });
+    var openCount = tasks.filter(function(t){ return !t.done; }).length;
+    document.getElementById("countBadge").textContent = openCount + " open";
+    saveTasks(tasks);
+  }
+
+  function dueStatus(due){
+    if(!due) return null;
+    var today = todayStr();
+    if(due < today) return "due-over";
+    if(due === today) return "due-today";
+    return "";
+  }
+  function formatDue(due){
+    var d = new Date(due + "T00:00:00");
+    return d.toLocaleDateString(undefined,{day:"numeric",month:"short"});
+  }
+
+  function renderTask(t){
+    var el = document.createElement("div");
+    el.className = "task" + (t.done ? " done" : "");
+    el.dataset.id = t.id;
+
+    var tick = document.createElement("div");
+    tick.className = "tick";
+    tick.addEventListener("click", function(ev){ ev.stopPropagation(); t.done = !t.done; render(); });
+
+    var body = document.createElement("div");
+    body.className = "body";
+    var title = document.createElement("div");
+    title.className = "title";
+    title.textContent = t.title;
+    body.appendChild(title);
+    if(t.note){
+      var note = document.createElement("div");
+      note.className = "note";
+      note.textContent = t.note;
+      body.appendChild(note);
+    }
+    if(t.tag || t.due){
+      var meta = document.createElement("div");
+      meta.className = "meta";
+      if(t.tag){
+        var tp = document.createElement("span");
+        tp.className = "pill";
+        tp.textContent = t.tag;
+        meta.appendChild(tp);
+      }
+      if(t.due){
+        var dp = document.createElement("span");
+        var st = dueStatus(t.due);
+        dp.className = "pill" + (st ? " " + st : "");
+        dp.textContent = formatDue(t.due);
+        meta.appendChild(dp);
+      }
+      body.appendChild(meta);
+    }
+
+    el.appendChild(tick);
+    el.appendChild(body);
+    el.addEventListener("click", function(){ openActionSheet(t.id); });
+    return el;
+  }
+
+  /* ---------- Sheets ---------- */
+  var scrim = document.getElementById("scrim");
+  var addSheet = document.getElementById("addSheet");
+  var actionSheet = document.getElementById("actionSheet");
+  var settingsSheet = document.getElementById("settingsSheet");
+
+  function openSheet(sheet){ scrim.classList.add("open"); sheet.classList.add("open"); }
+  function closeSheets(){
+    scrim.classList.remove("open");
+    addSheet.classList.remove("open");
+    actionSheet.classList.remove("open");
+    settingsSheet.classList.remove("open");
+  }
+  scrim.addEventListener("click", closeSheets);
+
+  /* ---------- Add / Edit sheet ---------- */
+  function setPendingQ(q){
+    pendingQ = q;
+    document.querySelectorAll(".qpick").forEach(function(b){ b.classList.toggle("active", Number(b.dataset.q) === q); });
+  }
+  function setPendingTag(tag){
+    pendingTag = tag;
+    document.querySelectorAll("#tagPicker .chip").forEach(function(b){ b.classList.toggle("active", b.dataset.tag === tag); });
+  }
+  document.getElementById("quadPicker").addEventListener("click", function(ev){
+    var b = ev.target.closest(".qpick"); if(!b) return; setPendingQ(Number(b.dataset.q));
+  });
+  document.getElementById("tagPicker").addEventListener("click", function(ev){
+    var b = ev.target.closest(".chip"); if(!b) return; setPendingTag(b.dataset.tag);
+  });
+
+  function openAddSheet(){
+    editingId = null;
+    document.getElementById("addSheetTitle").textContent = "New item";
+    document.getElementById("saveAdd").textContent = "Add to chart";
+    document.getElementById("taskTitle").value = "";
+    document.getElementById("taskNote").value = "";
+    document.getElementById("taskDue").value = "";
+    setPendingQ(1);
+    setPendingTag("General");
+    openSheet(addSheet);
+    setTimeout(function(){ document.getElementById("taskTitle").focus(); }, 250);
+  }
+  document.getElementById("fabAdd").addEventListener("click", openAddSheet);
+  document.getElementById("cancelAdd").addEventListener("click", closeSheets);
+
+  document.getElementById("saveAdd").addEventListener("click", function(){
+    var title = document.getElementById("taskTitle").value.trim();
+    if(!title) return;
+    var note = document.getElementById("taskNote").value.trim();
+    var due = document.getElementById("taskDue").value;
+    if(editingId){
+      var t = tasks.find(function(x){ return x.id === editingId; });
+      if(t){ t.title=title; t.note=note; t.due=due; t.tag=pendingTag; t.q=pendingQ; }
+    }else{
+      tasks.push({ id:uid(), title:title, note:note, tag:pendingTag, due:due, q:pendingQ, done:false });
+    }
+    render();
+    closeSheets();
+  });
+
+  /* ---------- Action sheet ---------- */
+  function openActionSheet(id){
+    activeTaskId = id;
+    var t = tasks.find(function(x){ return x.id === id; });
+    if(!t) return;
+    document.getElementById("actionTitle").textContent = t.title;
+    document.getElementById("toggleDone").firstElementChild.textContent = t.done ? "Mark not complete" : "Mark complete";
+    openSheet(actionSheet);
+  }
+  document.getElementById("closeAction").addEventListener("click", closeSheets);
+
+  document.getElementById("editTask").addEventListener("click", function(){
+    var t = tasks.find(function(x){ return x.id === activeTaskId; });
+    if(!t) return;
+    editingId = t.id;
+    document.getElementById("addSheetTitle").textContent = "Edit item";
+    document.getElementById("saveAdd").textContent = "Save changes";
+    document.getElementById("taskTitle").value = t.title;
+    document.getElementById("taskNote").value = t.note || "";
+    document.getElementById("taskDue").value = t.due || "";
+    setPendingQ(t.q);
+    setPendingTag(t.tag || "General");
+    closeSheets();
+    openSheet(addSheet);
+  });
+
+  document.getElementById("toggleDone").addEventListener("click", function(){
+    var t = tasks.find(function(x){ return x.id === activeTaskId; });
+    if(t){ t.done = !t.done; render(); }
+    closeSheets();
+  });
+
+  document.getElementById("deleteTask").addEventListener("click", function(){
+    tasks = tasks.filter(function(x){ return x.id !== activeTaskId; });
+    render();
+    closeSheets();
+  });
+
+  document.getElementById("moveRow").addEventListener("click", function(ev){
+    var chip = ev.target.closest(".move-chip"); if(!chip) return;
+    var t = tasks.find(function(x){ return x.id === activeTaskId; });
+    if(t){ t.q = Number(chip.dataset.q); render(); }
+    closeSheets();
+  });
+
+  /* ---------- Settings: dark mode already wired above ---------- */
+  document.getElementById("settingsBtn").addEventListener("click", function(){ openSheet(settingsSheet); });
+  document.getElementById("closeSettings").addEventListener("click", closeSheets);
+
+  document.getElementById("exportBtn").addEventListener("click", function(){
+    var blob = new Blob([JSON.stringify(tasks, null, 2)], {type:"application/json"});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "priority-chart-backup-" + todayStr() + ".json";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  });
+
+  document.getElementById("importBtn").addEventListener("click", function(){
+    document.getElementById("importFile").click();
+  });
+  document.getElementById("importFile").addEventListener("change", function(ev){
+    var file = ev.target.files[0];
+    if(!file) return;
+    var reader = new FileReader();
+    reader.onload = function(e){
+      try{
+        var parsed = JSON.parse(e.target.result);
+        if(!Array.isArray(parsed)) throw new Error("bad format");
+        var ok = window.confirm("Import " + parsed.length + " items? This will replace your current list.");
+        if(ok){
+          tasks = parsed;
+          render();
+          closeSheets();
+        }
+      }catch(err){
+        window.alert("Couldn't read that file. Make sure it's a backup exported from this app.");
+      }
+      ev.target.value = "";
+    };
+    reader.readAsText(file);
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
